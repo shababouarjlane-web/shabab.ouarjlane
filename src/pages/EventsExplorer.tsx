@@ -99,6 +99,7 @@ export default function EventsExplorer() {
         .from('events')
         .select('*, associations(id, name)')
         .eq('is_public', true)
+        .eq('status', 'active')
         .order('date', { ascending: true });
 
       if (eventsError) throw eventsError;
@@ -118,8 +119,9 @@ export default function EventsExplorer() {
   };
 
   const filteredEvents = useMemo(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
     return events
       .filter((ev) => {
@@ -457,11 +459,11 @@ export default function EventsExplorer() {
                         <div className="flex items-center gap-2">
                           <Calendar className="w-3.5 h-3.5 text-[#b87a29] shrink-0" />
                           <span>{ev.date}</span>
-                          {ev.time && (
+                          {(ev.start_time || ev.time) && (
                             <>
                               <span className="text-[#dbc397]">•</span>
                               <Clock className="w-3.5 h-3.5 text-[#b87a29] shrink-0" />
-                              <span>{ev.time}</span>
+                              <span>{(ev.start_time || ev.time).substring(0, 5)}</span>
                             </>
                           )}
                         </div>

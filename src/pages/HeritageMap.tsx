@@ -219,34 +219,59 @@ function createMarkerElement(
   label: string,
   options?: { is3d?: boolean; isEvent?: boolean; isPulsingDot?: boolean }
 ): HTMLDivElement {
+  const safeColor = /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : '#b87a29';
   const wrapper = document.createElement('div');
   wrapper.className = 'group relative flex flex-col items-center cursor-pointer select-none';
 
   // وضع النقطة الذهبية الوامضة للمعالم الأخرى عند التركيز على معلم
   if (options?.isPulsingDot) {
     wrapper.title = label;
-    wrapper.innerHTML = `
-      <div class="relative flex items-center justify-center w-8 h-8">
-        <span class="absolute inline-flex h-7 w-7 rounded-full bg-amber-400/55 animate-ping"></span>
-        <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-400 ring-2 ring-white shadow-[0_0_14px_rgba(251,191,36,0.95)] transition-transform duration-200 group-hover:scale-125"></span>
-        <span dir="rtl" class="pointer-events-none absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-0.5 rounded-full bg-[#111318]/90 backdrop-blur-md text-amber-300 text-[10px] font-bold whitespace-nowrap border border-white/15 shadow-lg">${label}</span>
-      </div>
-    `;
+    const dotBox = document.createElement('div');
+    dotBox.className = 'relative flex items-center justify-center w-8 h-8';
+
+    const ping = document.createElement('span');
+    ping.className = 'absolute inline-flex h-7 w-7 rounded-full bg-amber-400/55 animate-ping';
+    dotBox.appendChild(ping);
+
+    const core = document.createElement('span');
+    core.className =
+      'relative inline-flex rounded-full h-3.5 w-3.5 bg-amber-400 ring-2 ring-white shadow-[0_0_14px_rgba(251,191,36,0.95)] transition-transform duration-200 group-hover:scale-125';
+    dotBox.appendChild(core);
+
+    const tooltip = document.createElement('span');
+    tooltip.dir = 'rtl';
+    tooltip.className =
+      'pointer-events-none absolute -top-8 opacity-0 group-hover:opacity-100 transition-opacity px-2.5 py-0.5 rounded-full bg-[#111318]/90 backdrop-blur-md text-amber-300 text-[10px] font-bold whitespace-nowrap border border-white/15 shadow-lg';
+    tooltip.textContent = label;
+    dotBox.appendChild(tooltip);
+
+    wrapper.appendChild(dotBox);
     return wrapper;
   }
 
-  // شارة الاسم العائمة فوق الماركر
+  // شارة الاسم العائمة فوق الماركر (باستخدام textContent لمنع XSS)
   const badge = document.createElement('div');
   badge.dir = 'rtl';
   badge.className = options?.is3d
     ? 'mb-1.5 px-3 py-1 rounded-full bg-[#111318]/85 backdrop-blur-xl text-amber-300 text-[11px] font-bold shadow-xl border border-amber-400/40 whitespace-nowrap flex items-center gap-1.5 transition-transform group-hover:scale-105'
     : 'mb-1 px-2.5 py-0.5 rounded-full bg-[#111318]/80 backdrop-blur-xl text-stone-100 text-[11px] font-bold shadow-lg border border-white/15 whitespace-nowrap opacity-95 group-hover:opacity-100 group-hover:scale-105 transition-all';
 
-  badge.innerHTML = options?.is3d
-    ? `<span style="display:inline-block;width:7px;height:7px;border-radius:9999px;background:#fbbf24;box-shadow:0 0 8px #fbbf24"></span><span>${label}</span><span style="font-size:9px;background:#fbbf24;color:#111827;padding:1px 6px;border-radius:9999px;font-weight:800">3D</span>`
-    : options?.isEvent
-    ? `<span>📅 ${label}</span>`
-    : `<span>${label}</span>`;
+  if (options?.is3d) {
+    const dot = document.createElement('span');
+    dot.style.cssText =
+      'display:inline-block;width:7px;height:7px;border-radius:9999px;background:#fbbf24;box-shadow:0 0 8px #fbbf24';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = label;
+    const tag3d = document.createElement('span');
+    tag3d.style.cssText =
+      'font-size:9px;background:#fbbf24;color:#111827;padding:1px 6px;border-radius:9999px;font-weight:800';
+    tag3d.textContent = '3D';
+    badge.append(dot, textSpan, tag3d);
+  } else {
+    const textSpan = document.createElement('span');
+    textSpan.textContent = options?.isEvent ? `📅 ${label}` : label;
+    badge.appendChild(textSpan);
+  }
 
   wrapper.appendChild(badge);
 
@@ -262,9 +287,9 @@ function createMarkerElement(
       <svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 38 46">
         <ellipse cx="19" cy="43" rx="7" ry="3" fill="rgba(0,0,0,0.28)"/>
         <path d="M19 2 C10.163 2 3 9.163 3 18 C3 29 19 44 19 44 C19 44 35 29 35 18 C35 9.163 27.837 2 19 2Z"
-          fill="${color}" stroke="#fdfbf7" stroke-width="2.5"/>
+          fill="${safeColor}" stroke="#fdfbf7" stroke-width="2.5"/>
         <circle cx="19" cy="18" r="6.5" fill="#fdfbf7" opacity="0.94"/>
-        <circle cx="19" cy="18" r="3.5" fill="${color}" opacity="0.8"/>
+        <circle cx="19" cy="18" r="3.5" fill="${safeColor}" opacity="0.8"/>
       </svg>
     `;
     wrapper.appendChild(pin);
@@ -304,34 +329,39 @@ export default function HeritageMap() {
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
 
   useEffect(() => {
+    let cancelled = false;
     localStorage.removeItem('is_heritage_admin');
-    const demoRole = localStorage.getItem('demo_role');
-    if (demoRole === 'super_admin') {
-      setIsAdmin(true);
-    }
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (!session?.user) {
-        if (demoRole !== 'super_admin') {
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (cancelled) return;
+        if (!session?.user) {
+          setIsAdmin(false);
+          setShowControls(false);
+          return;
+        }
+        return supabase
+          .from('users')
+          .select('role')
+          .eq('id', session.user.id)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (cancelled) return;
+            if (data?.role === 'super_admin') {
+              setIsAdmin(true);
+            } else {
+              setIsAdmin(false);
+              setShowControls(false);
+            }
+          });
+      })
+      .catch(() => {
+        if (!cancelled) {
           setIsAdmin(false);
           setShowControls(false);
         }
-        return;
-      }
-      supabase
-        .from('users')
-        .select('role')
-        .eq('id', session.user.id)
-        .maybeSingle()
-        .then(({ data }) => {
-          if (data?.role === 'super_admin') {
-            setIsAdmin(true);
-          } else {
-            setIsAdmin(false);
-            setShowControls(false);
-          }
-        });
-    });
+      });
 
     // جلب الفعاليات النشطة
     supabase
@@ -341,13 +371,12 @@ export default function HeritageMap() {
       .eq('status', 'active')
       .order('date', { ascending: true })
       .then(({ data }) => {
-        if (data) {
-          const enriched = data.map((ev, idx) => {
-            const [lat, lng] = resolveOuarglaLocationCoords(ev.location, idx);
-            return { ...ev, lat, lng };
-          });
-          setMapEvents(enriched);
-        }
+        if (cancelled || !data) return;
+        const enriched = data.map((ev, idx) => {
+          const [lat, lng] = resolveOuarglaLocationCoords(ev.location, idx);
+          return { ...ev, lat, lng };
+        });
+        setMapEvents(enriched);
       });
 
     // جلب المعالم المعتمدة ديناميكياً

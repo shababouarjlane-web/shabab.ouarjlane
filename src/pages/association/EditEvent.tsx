@@ -45,13 +45,28 @@ export default function EditEvent() {
   const fetchEventDetails = async () => {
     try {
       if (!id) return;
-      const { data: eventData, error } = await supabase
-        .from('events')
-        .select('*')
-        .eq('id', id)
-        .single();
-      
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        navigate('/login');
+        return;
+      }
+
+      const [{ data: eventData, error }, { data: myAssoc }] = await Promise.all([
+        supabase.from('events').select('*').eq('id', id).single(),
+        supabase.from('associations').select('id').eq('manager_id', user.id).maybeSingle(),
+      ]);
+
       if (error) throw error;
+
+      if (eventData && myAssoc && eventData.association_id !== myAssoc.id) {
+        toast({
+          variant: "destructive",
+          title: "غير مصرح",
+          description: "لا يمكنك تعديل فعالية تابعة لجمعية أخرى.",
+        });
+        navigate('/association');
+        return;
+      }
       
       if (eventData) {
         setTitle(eventData.title || '');

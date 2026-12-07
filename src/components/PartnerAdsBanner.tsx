@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { sanitizeUrl } from '../lib/helpers';
 
 import { ChevronRight, ChevronLeft, ExternalLink, Megaphone } from 'lucide-react';
 
@@ -110,9 +111,9 @@ export default function PartnerAdsBanner() {
                   <p className="text-xs md:text-sm text-[#723c11]/80 mb-3 md:mb-5 line-clamp-2 font-medium">
                   اكتشف العروض والخدمات المتميزة من شركاء ورعاة فعاليات وارجلان وحوض سدراتة.
                 </p>
-                {ad.link && (
+                {sanitizeUrl(ad.link) && (
                   <a
-                    href={ad.link}
+                    href={sanitizeUrl(ad.link)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center text-xs md:text-sm font-black text-[#b87a29] hover:text-[#723c11] transition-colors group/link gap-1.5"

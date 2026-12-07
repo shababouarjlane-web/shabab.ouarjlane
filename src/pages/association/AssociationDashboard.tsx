@@ -150,11 +150,10 @@ export default function AssociationDashboard() {
     if (!broadcastTitle || !broadcastBody) return;
 
     setBroadcasting(true);
+    const channel = supabase.channel(`notifications-broadcast-${Date.now()}`, {
+      config: { broadcast: { ack: true } },
+    });
     try {
-      const channel = supabase.channel('notifications-broadcast', {
-        config: { broadcast: { ack: true } },
-      });
-
       await new Promise<void>((resolve, reject) => {
         channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
@@ -173,8 +172,8 @@ export default function AssociationDashboard() {
             } else {
               reject(new Error('فشل إرسال البث عبر قناة Supabase.'));
             }
-          } else if (status === 'TIMED_OUT') {
-            reject(new Error('انتهت مهلة الاتصال بقناة البث.'));
+          } else if (status === 'TIMED_OUT' || status === 'CHANNEL_ERROR' || status === 'CLOSED') {
+            reject(new Error('تعذر الاتصال بقناة البث.'));
           }
         });
       });
@@ -187,6 +186,7 @@ export default function AssociationDashboard() {
       console.error(err);
       toast.error(err.message || 'حدث خطأ أثناء بث الإشعار.');
     } finally {
+      supabase.removeChannel(channel);
       setBroadcasting(false);
     }
   };
@@ -194,12 +194,12 @@ export default function AssociationDashboard() {
   const handlePrint = useReactToPrint({
     contentRef: reportRef,
     documentTitle: reportData ? `Report-${reportData.event.title}` : 'Event-Report',
+    onAfterPrint: () => setReportData(null),
   });
 
   useEffect(() => {
     if (reportData) {
       handlePrint();
-      setReportData(null);
     }
   }, [reportData]);
 

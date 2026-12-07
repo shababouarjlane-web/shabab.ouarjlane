@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { toast } from 'sonner';
 import { getSavedInterests } from '../lib/userInterests';
+import { sanitizeUrl } from '../lib/helpers';
 
 // Standard base64 URL-safe to Uint8Array helper (for VAPID keys)
 function urlBase64ToUint8Array(base64String: string) {
@@ -60,18 +61,15 @@ export function useNotifications() {
         const targetCategory = payload?.targetCategory as string | undefined;
 
         if (audience === 'associations') {
-          const demoRole = localStorage.getItem('demo_role');
-          let role = demoRole;
-          if (!role) {
-            const { data: { user } } = await supabase.auth.getUser();
-            if (user) {
-              const { data } = await supabase
-                .from('users')
-                .select('role')
-                .eq('id', user.id)
-                .maybeSingle();
-              role = data?.role || null;
-            }
+          let role: string | null = null;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data } = await supabase
+              .from('users')
+              .select('role')
+              .eq('id', user.id)
+              .maybeSingle();
+            role = data?.role || null;
           }
           if (role !== 'association' && role !== 'super_admin') return;
         } else if (audience === 'interest' && targetCategory) {
@@ -82,7 +80,7 @@ export function useNotifications() {
         // Fallback to showing notification if check fails
       }
 
-      showNativeNotification(payload.title, payload.body, payload.url);
+      showNativeNotification(payload.title, payload.body, sanitizeUrl(payload.url));
     });
 
     channel.subscribe((status) => {
@@ -138,8 +136,9 @@ export function useNotifications() {
       });
       notification.onclick = () => {
         window.focus();
-        if (urlPath) {
-          window.location.href = urlPath;
+        const safeUrl = sanitizeUrl(urlPath);
+        if (safeUrl) {
+          window.location.href = safeUrl;
         }
       };
     });

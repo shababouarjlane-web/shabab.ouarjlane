@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
-import { getFavoriteEventIds, toggleFavoriteEvent, packHeritageMeta } from '../lib/helpers';
+import { getFavoriteEventIds, toggleFavoriteEvent, packHeritageMeta, sanitizeUrl } from '../lib/helpers';
 import { useNotifications } from '../hooks/useNotifications';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -525,12 +525,13 @@ export default function LandingPage() {
             <div className="flex flex-wrap justify-center items-center gap-4 md:gap-6">
               {ads.map(ad => {
                 const logoSrc = ad.logo_url;
+                const safeLink = sanitizeUrl(ad.link);
                 return (
                   <a 
                     key={ad.id} 
-                    href={ad.link || '#'} 
-                    target={ad.link ? "_blank" : undefined}
-                    rel={ad.link ? "noopener noreferrer" : undefined}
+                    href={safeLink || '#'} 
+                    target={safeLink ? "_blank" : undefined}
+                    rel={safeLink ? "noopener noreferrer" : undefined}
                     title={ad.partner_name}
                     className="flex items-center justify-center bg-white px-6 py-3.5 rounded-2xl shadow-xs hover:shadow-md hover:border-[#b87a29] transition-all border-2 border-[#dbc397]/60 group min-w-[150px] max-w-[260px] h-16"
                   >
@@ -539,7 +540,7 @@ export default function LandingPage() {
                         <img 
                           src={logoSrc} 
                           alt={ad.partner_name} 
-                          className="max-h-10 max-w-full object-contain filter group-hover:scale-105 transition-transform" 
+                          className="max-h-10 max-w-full object-contain filter group-hover:scale-105 transition-transform"
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
                             const fallback = e.currentTarget.parentElement?.querySelector('.partner-logo-fallback');

@@ -252,30 +252,31 @@ export default function AttendeeDashboard() {
       )
       .subscribe();
 
-    // Real-time Profile Updates (Points & Badges)
-    let profileChannel: any;
+    // Real-time Profile Updates (Points & Badges) with unmount & unique-channel guard
+    let cancelled = false;
+    let profileChannel: ReturnType<typeof supabase.channel> | null = null;
 
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) {
-        profileChannel = supabase
-          .channel('profile-realtime')
-          .on(
-            'postgres_changes',
-            {
-              event: 'UPDATE',
-              schema: 'public',
-              table: 'users',
-              filter: `id=eq.${user.id}`,
-            },
-            (payload) => {
-              setUserProfile(payload.new);
-            }
-          )
-          .subscribe();
-      }
+      if (cancelled || !user) return;
+      profileChannel = supabase
+        .channel(`profile-realtime-${user.id}-${Date.now()}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'users',
+            filter: `id=eq.${user.id}`,
+          },
+          (payload) => {
+            if (!cancelled) setUserProfile(payload.new);
+          }
+        )
+        .subscribe();
     });
 
     return () => {
+      cancelled = true;
       supabase.removeChannel(channel);
       if (profileChannel) supabase.removeChannel(profileChannel);
     };

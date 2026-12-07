@@ -73,6 +73,8 @@ import {
   parseAssociationMeta,
   packAssociationMeta,
   saveAssociationLocalOverride,
+  sanitizeUrl,
+  neutralizeCsvCell,
 } from '../../lib/helpers';
 import {
   USER_INTEREST_CATEGORIES,
@@ -171,11 +173,11 @@ export default function AdminDashboard() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordUpdating, setPasswordUpdating] = useState(false);
 
-  // Helper: CSV Export with UTF-8 BOM for crisp Arabic in Excel
+  // Helper: CSV Export with UTF-8 BOM + Excel formula injection neutralization
   const downloadCsv = (filename: string, headers: string[], rows: (string | number | null | undefined)[][]) => {
     const escapeCell = (val: string | number | null | undefined) => {
-      const s = val === null || val === undefined ? '' : String(val);
-      return `"${s.replace(/"/g, '""')}"`;
+      const safe = neutralizeCsvCell(val);
+      return `"${safe.replace(/"/g, '""')}"`;
     };
     const csvContent =
       '\uFEFF' +
@@ -452,11 +454,10 @@ export default function AdminDashboard() {
     if (!broadcastTitle || !broadcastBody) return;
 
     setBroadcasting(true);
+    const channel = supabase.channel('notifications-broadcast', {
+      config: { broadcast: { ack: true } }
+    });
     try {
-      const channel = supabase.channel('notifications-broadcast', {
-        config: { broadcast: { ack: true } }
-      });
-
       await new Promise<void>((resolve, reject) => {
         channel.subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
@@ -472,7 +473,7 @@ export default function AdminDashboard() {
               payload: {
                 title: `إدارة المنصة: ${broadcastTitle}`,
                 body: broadcastBody,
-                url: broadcastUrl || undefined,
+                url: sanitizeUrl(broadcastUrl),
                 targetAudience: broadcastAudience,
                 targetCategory: broadcastAudience === 'interest' ? broadcastCategory : undefined,
                 audienceLabel,
@@ -484,8 +485,8 @@ export default function AdminDashboard() {
             } else {
               reject(new Error('فشل إرسال البث عبر قناة Supabase.'));
             }
-          } else if (status === 'TIMED_OUT') {
-            reject(new Error('انتهت مهلة الاتصال بقناة البث.'));
+          } else if (status === 'TIMED_OUT' || status === 'CHANNEL_ERROR' || status === 'CLOSED') {
+            reject(new Error('تعذر الاتصال بقناة البث.'));
           }
         });
       });
@@ -518,6 +519,7 @@ export default function AdminDashboard() {
       console.error(err);
       toast.error(err.message || 'حدث خطأ أثناء بث الإشعار.');
     } finally {
+      supabase.removeChannel(channel);
       setBroadcasting(false);
     }
   };
@@ -529,17 +531,22 @@ export default function AdminDashboard() {
     fetchUsers();
     fetchAllEvents();
 
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
     const sub = supabase.channel('public-db-changes')
       .on('postgres_changes', { event: '*', schema: 'public' }, () => {
-        fetchStats();
-        fetchHeritageAndAds();
-        fetchNotificationHistory();
-        fetchUsers();
-        fetchAllEvents();
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          fetchStats();
+          fetchHeritageAndAds();
+          fetchNotificationHistory();
+          fetchUsers();
+          fetchAllEvents();
+        }, 800);
       })
       .subscribe();
 
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       supabase.removeChannel(sub);
     };
   }, []);
@@ -2961,11 +2968,11 @@ export default function AdminDashboard() {
                           <h4 className="font-thmanyah font-bold text-[#301809] text-base">
                             {ad.partner_name}
                           </h4>
-                          {ad.link && (
+                          {sanitizeUrl(ad.link) && (
                             <a
-                              href={ad.link}
+                              href={sanitizeUrl(ad.link)}
                               target="_blank"
-                              rel="noreferrer"
+                              rel="noopener noreferrer"
                               className="text-xs text-[#b87a29] hover:underline flex items-center gap-1 mt-1 truncate"
                               dir="ltr"
                             >

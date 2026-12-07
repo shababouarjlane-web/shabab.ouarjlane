@@ -20,21 +20,14 @@ interface UnifiedHeaderProps {
 export default function UnifiedHeader({ rightSlot }: UnifiedHeaderProps) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [hasSession, setHasSession] = useState<boolean>(() => {
-    return typeof window !== 'undefined' && !!localStorage.getItem('demo_role');
-  });
-  const [userRole, setUserRole] = useState<string>(() => {
-    return (typeof window !== 'undefined' && localStorage.getItem('demo_role')) || 'attendee';
-  });
+  const [hasSession, setHasSession] = useState<boolean>(false);
+  const [userRole, setUserRole] = useState<string>('attendee');
 
   useEffect(() => {
-    const demoRole = localStorage.getItem('demo_role');
-    if (!demoRole) {
-      setHasSession(false);
-      setUserRole('attendee');
-    }
+    let active = true;
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!active) return;
       if (session?.user) {
         setHasSession(true);
         const { data } = await supabase
@@ -42,9 +35,16 @@ export default function UnifiedHeader({ rightSlot }: UnifiedHeaderProps) {
           .select('role')
           .eq('id', session.user.id)
           .maybeSingle();
-        if (data?.role) setUserRole(data.role);
+        if (active && data?.role) setUserRole(data.role);
+      } else {
+        setHasSession(false);
+        setUserRole('attendee');
       }
     });
+
+    return () => {
+      active = false;
+    };
   }, [location.pathname]);
 
   const navItems = [

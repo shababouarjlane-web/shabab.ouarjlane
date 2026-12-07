@@ -26,6 +26,7 @@ import {
   parseAssociationMeta,
   parseGalleryAndReviews,
   getAssociationLocalOverride,
+  sanitizeUrl,
 } from '../lib/helpers';
 
 export default function AssociationProfile() {
@@ -124,8 +125,8 @@ export default function AssociationProfile() {
 
   const handleShareProfile = () => {
     const url = window.location.href;
-    const text = `🏛️ تعرف على أنشطة وفعاليات *${association.name}* عبر منصة تواصل صحراء - وارجلان:\n${url}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    const text = `🏛️ تعرف على أنشطة وفعاليات *${displayName}* عبر منصة تواصل صحراء - وارجلان:\n${url}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleCopyLink = () => {
@@ -293,11 +294,11 @@ export default function AssociationProfile() {
                     {meta.phone}
                   </a>
                 )}
-                {meta.website && (
+                {sanitizeUrl(meta.website) && (
                   <a
-                    href={meta.website}
+                    href={sanitizeUrl(meta.website)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="bg-[#efa83f] hover:bg-[#b87a29] text-[#301809] font-bold px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 transition-colors"
                   >
                     <Globe className="w-3.5 h-3.5" />

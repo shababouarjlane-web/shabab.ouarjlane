@@ -110,14 +110,27 @@ export default defineConfig(({ mode }) => {
               return
             }
 
+            const MAX_BODY_BYTES = 16 * 1024
             let body = ''
-            req.on('data', chunk => { body += chunk })
+            let oversized = false
+            req.on('data', chunk => {
+              body += chunk
+              if (body.length > MAX_BODY_BYTES) {
+                oversized = true
+                req.destroy()
+              }
+            })
             req.on('end', async () => {
+              if (oversized) {
+                res.statusCode = 413
+                res.end('Payload Too Large')
+                return
+              }
               try {
                 const { text, voiceId = 'JBFqnCBsd6RMkjVDRZzb' } = JSON.parse(body || '{}')
-                if (!text) {
+                if (!text || typeof text !== 'string' || text.length > 2000) {
                   res.statusCode = 400
-                  res.end('Missing text')
+                  res.end('Invalid or oversized text')
                   return
                 }
 

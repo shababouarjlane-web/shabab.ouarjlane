@@ -9,6 +9,7 @@ import PWAInstallBanner from './components/PWAInstallBanner';
 import { InterestsOnboardingModal } from './components/InterestsOnboardingModal';
 import { hasSeenOnboarding, hydratePreferencesFromUser } from './lib/userInterests';
 import { useNotifications } from './hooks/useNotifications';
+import ErrorBoundary from './components/ErrorBoundary';
 
 // Lazy loading for heavy pages to optimize initial bundle size & mobile load time
 const LandingPage = lazy(() => import('./pages/LandingPage'));
@@ -39,28 +40,53 @@ function AppRoutes({ session, profile, loading }: { session: any, profile: Profi
   const location = useLocation();
 
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      <AnimatePresence mode="wait">
-        <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<PageTransition><LandingPage /></PageTransition>} />
-          
-          <Route path="/login" element={
-            <PageTransition>
-              {!session ? (
-                <Login />
-              ) : loading || !profile ? (
-                <div className="h-screen flex flex-col items-center justify-center bg-white">
-                  <div className="w-16 h-16 border-4 border-amber-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                  <h2 className="text-xl font-bold text-amber-700 animate-pulse">جاري تجهيز حسابك...</h2>
-                </div>
-              ) : (
-                <Navigate to={
-                  profile.role === 'super_admin' ? '/admin' :
-                    profile.role === 'association' ? '/association' : '/attendee'
-                } replace />
-              )}
-            </PageTransition>
-          } />
+    <ErrorBoundary>
+      <Suspense fallback={<RouteLoadingFallback />}>
+        <AnimatePresence mode="wait">
+          <Routes location={location} key={location.pathname}>
+            <Route path="/" element={<PageTransition><LandingPage /></PageTransition>} />
+            
+            <Route path="/login" element={
+              <PageTransition>
+                {!session ? (
+                  <Login />
+                ) : loading ? (
+                  <div className="h-screen flex flex-col items-center justify-center bg-[#fdfbf7]" dir="rtl">
+                    <div className="w-14 h-14 border-4 border-[#b87a29] border-t-transparent rounded-full animate-spin mb-4"></div>
+                    <h2 className="text-lg font-thmanyah font-bold text-[#301809]">جاري تجهيز حسابك...</h2>
+                  </div>
+                ) : !profile ? (
+                  <div className="h-screen flex flex-col items-center justify-center bg-[#fdfbf7] p-6 text-center space-y-4" dir="rtl">
+                    <h2 className="text-xl font-thmanyah font-bold text-[#301809]">تعذر تحميل بيانات الحساب</h2>
+                    <p className="text-xs text-[#723c11] max-w-sm">يرجى المحاولة مرة أخرى أو تسجيل الخروج ثم إعادة الدخول.</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        className="px-4 h-10 rounded-xl bg-gradient-to-l from-[#b87a29] to-[#efa83f] text-[#301809] font-bold text-xs cursor-pointer"
+                      >
+                        إعادة المحاولة
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await supabase.auth.signOut();
+                          window.location.href = '/login';
+                        }}
+                        className="px-4 h-10 rounded-xl border border-[#dbc397] text-[#723c11] font-bold text-xs cursor-pointer"
+                      >
+                        تسجيل الخروج
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <Navigate to={
+                    profile.role === 'super_admin' ? '/admin' :
+                      profile.role === 'association' ? '/association' : '/attendee'
+                  } replace />
+                )}
+              </PageTransition>
+            } />
 
           <Route path="/events" element={<PageTransition><EventsExplorer /></PageTransition>} />
           <Route path="/associations" element={<PageTransition><AssociationsDirectory /></PageTransition>} />
@@ -78,9 +104,10 @@ function AppRoutes({ session, profile, loading }: { session: any, profile: Profi
           <Route path="/attendee" element={session && profile?.role === 'attendee' ? <PageTransition><AttendeeDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
 
           <Route path="*" element={<Navigate to={session ? (profile?.role === 'super_admin' ? '/admin' : profile?.role === 'association' ? '/association' : '/attendee') : '/'} replace />} />
-        </Routes>
-      </AnimatePresence>
-    </Suspense>
+          </Routes>
+        </AnimatePresence>
+      </Suspense>
+    </ErrorBoundary>
   );
 }
 
@@ -146,54 +173,68 @@ export default function App() {
   };
 
   useEffect(() => {
+    let active = true;
+    let lastFetchedUserId: string | null = null;
+
     const fetchProfile = async (userId: string, attempts = 3) => {
+      if (lastFetchedUserId === userId) return;
+      lastFetchedUserId = userId;
       setLoading(true);
       try {
         for (let i = 0; i < attempts; i++) {
+          if (!active) return;
           const { data } = await supabase
             .from('users')
             .select('*')
             .eq('id', userId)
             .maybeSingle();
 
+          if (!active) return;
           if (data) {
             setProfile(data);
             return;
           }
 
           if (i < attempts - 1) {
-            console.log(`محاولة جلب البروفايل (${i + 1}/${attempts})...`);
-            await new Promise(resolve => setTimeout(resolve, 1500));
+            await new Promise(resolve => setTimeout(resolve, 1200));
           }
         }
+        lastFetchedUserId = null;
         console.warn("لم يتم العثور على البروفايل بعد عدة محاولات.");
       } catch (err) {
+        lastFetchedUserId = null;
         console.error("خطأ في جلب البروفايل:", err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      if (session) fetchProfile(session.user.id);
-      else setLoading(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      setSession(session);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
       if (event === 'PASSWORD_RECOVERY') {
         setShowPasswordReset(true);
-        if (session) fetchProfile(session.user.id);
-      } else if (session) {
-        fetchProfile(session.user.id);
+        if (nextSession) fetchProfile(nextSession.user.id);
+      } else if (nextSession) {
+        fetchProfile(nextSession.user.id);
       } else {
+        lastFetchedUserId = null;
         setProfile(null);
         setLoading(false);
       }
     });
 
-    return () => subscription.unsubscribe();
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      if (!active) return;
+      setSession(initialSession);
+      if (initialSession) fetchProfile(initialSession.user.id);
+      else setLoading(false);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, []);
 
   return (

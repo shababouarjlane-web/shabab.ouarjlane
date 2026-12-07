@@ -7,6 +7,36 @@ export interface EventReview {
   createdAt: string;
 }
 
+/**
+ * Sanitizes external or internal URLs to prevent javascript:/data: XSS and protocol-relative open redirects.
+ * Allows only https://, http://, or single-leading-slash relative paths ("/...").
+ */
+export function sanitizeUrl(rawUrl?: string | null): string | undefined {
+  if (!rawUrl || typeof rawUrl !== 'string') return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !trimmed.startsWith('/\\')) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * Neutralizes CSV/Excel formula injection (=, +, -, @, tab, CR) before quoting.
+ */
+export function neutralizeCsvCell(val: string | number | null | undefined): string {
+  const s = val === null || val === undefined ? '' : String(val);
+  return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+}
+
 export interface AssociationMeta {
   bio: string;
   logo_url?: string;
