@@ -8,6 +8,7 @@ import PageTransition from './components/PageTransition';
 import PWAInstallBanner from './components/PWAInstallBanner';
 import { InterestsOnboardingModal } from './components/InterestsOnboardingModal';
 import { hasSeenOnboarding, hydratePreferencesFromUser } from './lib/userInterests';
+import { clearPrivateApiCache } from './lib/helpers';
 import { useNotifications } from './hooks/useNotifications';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -221,6 +222,9 @@ export default function App() {
         lastFetchedUserId = null;
         setProfile(null);
         setLoading(false);
+        if (event === 'SIGNED_OUT') {
+          clearPrivateApiCache();
+        }
       }
     });
 

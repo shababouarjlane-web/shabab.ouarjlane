@@ -6,7 +6,6 @@ import { Input } from '../components/ui/input';
 import { Textarea } from '../components/ui/textarea';
 import { Label } from '../components/ui/label';
 import { useToast } from '../hooks/use-toast';
-import { CSVLink } from 'react-csv';
 import {
   MapPin,
   Calendar as CalendarIcon,
@@ -36,6 +35,7 @@ import TicketCard from '../components/TicketCard';
 import {
   packUserContact,
   parseUserContact,
+  neutralizeCsvCell,
   parseGalleryAndReviews,
   packReviewItem,
   buildGoogleCalendarUrl,
@@ -561,18 +561,35 @@ export default function EventDetails({ userRole: externalUserRole }: { userRole?
 
   const maxCap = event.max_capacity || event.capacity;
 
-  // CSV Data format with Full Name & Phone Number
-  const csvData = rsvps.map((r, idx) => {
-    const contact = parseUserContact(r.users?.full_name, r.users?.email);
-    return {
-      '#': idx + 1,
-      'الاسم الكامل': contact.name,
-      'رقم الهاتف': contact.phone || 'غير مدرج',
-      'البريد الإلكتروني': r.users?.email || 'N/A',
-      'تاريخ التأكيد': new Date(r.created_at).toLocaleString('ar-DZ'),
-      'الحالة': r.status === 'attending' ? 'مؤكد' : 'ملغى'
-    };
-  });
+  // Native UTF-8 BOM CSV export with Excel formula-injection protection
+  const handleExportAttendeesCsv = () => {
+    const headers = ['#', 'الاسم الكامل', 'رقم الهاتف', 'البريد الإلكتروني', 'تاريخ التأكيد', 'الحالة'];
+    const escapeCell = (val: string | number | null | undefined) =>
+      `"${neutralizeCsvCell(val).replace(/"/g, '""')}"`;
+    const rows = rsvps.map((r, idx) => {
+      const contact = parseUserContact(r.users?.full_name, r.users?.email);
+      return [
+        idx + 1,
+        contact.name,
+        contact.phone || 'غير مدرج',
+        r.users?.email || 'N/A',
+        new Date(r.created_at).toLocaleString('ar-DZ'),
+        r.status === 'attending' ? 'مؤكد' : 'ملغى',
+      ];
+    });
+    const csvContent =
+      '\uFEFF' +
+      [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `attendees-${event.id.slice(0, 8)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <>
@@ -946,17 +963,14 @@ export default function EventDetails({ userRole: externalUserRole }: { userRole?
                         </Button>
 
                         {rsvps.length > 0 && (
-                          <CSVLink
-                            data={csvData}
-                            filename={`attendees-${event.id.slice(0, 8)}.csv`}
-                            className="w-full no-underline"
-                            target="_blank"
+                          <Button
+                            type="button"
+                            onClick={handleExportAttendeesCsv}
+                            className="w-full bg-gradient-to-r from-[#b87a29] to-[#efa83f] hover:from-[#723c11] hover:to-[#b87a29] text-white font-bold gap-2 h-11 rounded-xl cursor-pointer shadow-md"
                           >
-                            <Button className="w-full bg-gradient-to-r from-[#b87a29] to-[#efa83f] hover:from-[#723c11] hover:to-[#b87a29] text-white font-bold gap-2 h-11 rounded-xl cursor-pointer shadow-md">
-                              <Users className="h-4 w-4" />
-                              تصدير كشف الحضور بالأسماء والهواتف (CSV)
-                            </Button>
-                          </CSVLink>
+                            <Users className="h-4 w-4" />
+                            تصدير كشف الحضور بالأسماء والهواتف (CSV)
+                          </Button>
                         )}
 
                         <div className="mt-2 text-[#301809] font-black bg-[#fae1b7]/70 border border-[#dbc397] py-2.5 rounded-xl text-sm">

@@ -37,6 +37,19 @@ export function neutralizeCsvCell(val: string | number | null | undefined): stri
   return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
 }
 
+/**
+ * Clears cached Supabase REST API responses from PWA CacheStorage on logout
+ * so private user records never linger on shared devices.
+ */
+export async function clearPrivateApiCache(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    await window.caches.delete('supabase-api-data');
+  } catch {
+    // ignore CacheStorage errors
+  }
+}
+
 export interface AssociationMeta {
   bio: string;
   logo_url?: string;
