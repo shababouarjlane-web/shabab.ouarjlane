@@ -1030,13 +1030,25 @@ export default function LandingPage() {
       {/* Compact Footer */}
       <footer className="bg-[#301809] text-white py-8 relative overflow-hidden mt-12 border-t border-[#d4b174]/30">
         <div className="container mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#fae1b7]/80 max-w-6xl">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#efa83f] text-[#301809] font-bold flex items-center justify-center text-sm">
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-[#efa83f] text-[#301809] font-bold flex items-center justify-center text-sm shrink-0">
               ص
             </div>
-            <span className="font-bold text-sm text-white">تواصل صحراء</span>
-            <span className="text-[#fae1b7]/50">•</span>
-            <span>«إن لم يكتب الأسد قصته، ظلّ الصياد هو البطل»</span>
+            <div className="flex flex-col text-right">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-bold text-sm text-white">تواصل صحراء</span>
+                <span className="text-[#fae1b7]/50">•</span>
+                <span className="text-[#fae1b7] font-medium">
+                  «ما لم يكتب الأسد قصته، سيظل الصياد دائماً هو البطل»
+                </span>
+              </div>
+              <span
+                dir="ltr"
+                className="text-[11px] text-[#dbc397]/75 italic mt-0.5 text-right"
+              >
+                &ldquo;Until the lion learns to write, every story will glorify the hunter&rdquo;
+              </span>
+            </div>
           </div>
           <p className="text-[#fae1b7]/60">
             © {new Date().getFullYear()} جميع الحقوق محفوظة لمنصة تواصل صحراء — وارجلان (ورقلة) وسدراتة
