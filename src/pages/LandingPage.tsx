@@ -1036,7 +1036,7 @@ export default function LandingPage() {
             </div>
             <span className="font-bold text-sm text-white">تواصل صحراء</span>
             <span className="text-[#fae1b7]/50">•</span>
-            <span>"من ليس له ماضٍ، ليس له حاضر ولا مستقبل"</span>
+            <span>«إن لم يكتب الأسد قصته، ظلّ الصياد هو البطل»</span>
           </div>
           <p className="text-[#fae1b7]/60">
             © {new Date().getFullYear()} جميع الحقوق محفوظة لمنصة تواصل صحراء — وارجلان (ورقلة) وسدراتة
