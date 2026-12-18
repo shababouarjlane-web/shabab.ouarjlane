@@ -318,7 +318,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#fdfbf7] relative overflow-x-hidden text-[#301809] selection:bg-[#efa83f] selection:text-[#301809] font-sans" dir="rtl">
+    <div className="min-h-screen bg-[#fdfbf7] relative overflow-x-clip text-[#301809] selection:bg-[#efa83f] selection:text-[#301809] font-sans" dir="rtl">
       
       {/* Warm Ambient Atmosphere */}
       <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">

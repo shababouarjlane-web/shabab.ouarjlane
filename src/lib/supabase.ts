@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
+import { wrapSupabaseWithDemoSandbox } from './demoSandbox';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://your-supabase-url.supabase.co';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || 'your-supabase-anon-key';
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+const rawSupabase = createClient(supabaseUrl, supabaseAnonKey);
+export const supabase = wrapSupabaseWithDemoSandbox(rawSupabase);
 
 export type UserRole = 'super_admin' | 'association' | 'attendee';
 

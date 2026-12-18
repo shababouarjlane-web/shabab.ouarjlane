@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { enterDemoMode, type DemoRole } from '../lib/demoSandbox';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { useToast } from '../hooks/use-toast';
-import { Mail, Lock, LogIn, User, Loader2 } from 'lucide-react';
+import { Mail, Lock, LogIn, User, Loader2, Shield, Building2, X, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function Login() {
   const { toast } = useToast();
+  const navigate = useNavigate();
 
   // Admin / Association State
   const [adminEmail, setAdminEmail] = useState('');
@@ -21,7 +24,7 @@ export default function Login() {
   const [fullName, setFullName] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [attendeeLoading, setAttendeeLoading] = useState(false);
-  const [demoLoading, setDemoLoading] = useState(false);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   // Handlers
   const handleAdminAuth = async (e: FormEvent) => {
@@ -100,22 +103,15 @@ export default function Login() {
     }
   };
 
-  const handleDemoLogin = async () => {
-    setDemoLoading(true);
-    try {
-      // Supabase anonymous sign-in
-      const { error } = await supabase.auth.signInAnonymously();
-      if (error) throw error;
-      // Will route to attendee mostly, assuming the trigger handles it or we assign temporary 'attendee' role
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "فشل الدخول التجريبي",
-        description: error.message,
-      });
-    } finally {
-      setDemoLoading(false);
-    }
+  const handleSelectDemoRole = (role: DemoRole) => {
+    setShowDemoModal(false);
+    enterDemoMode(role);
+    toast({
+      title: 'تم تفعيل وضع التجربة بنجاح',
+      description: 'يمكنك التصفح والتجربة بحرية؛ أي تعديلات مؤقتة وتختفي عند تحديث الصفحة.',
+    });
+    const dest = role === 'super_admin' ? '/admin' : role === 'association' ? '/association' : '/attendee';
+    setTimeout(() => navigate(dest, { replace: true }), 0);
   };
 
   return (
@@ -276,17 +272,107 @@ export default function Login() {
             </div>
 
             <Button
-              onClick={handleDemoLogin}
+              type="button"
+              onClick={() => setShowDemoModal(true)}
               variant="outline"
-              disabled={demoLoading}
-              className="w-full mt-6 rounded-xl py-6 text-base font-bold border-[#d4b174] text-[#723c11] hover:bg-[#fae1b7]/40 transition-all"
+              className="w-full mt-6 rounded-xl py-6 text-base font-bold border-[#d4b174] text-[#723c11] hover:bg-[#fae1b7]/40 transition-all cursor-pointer"
             >
-              {demoLoading ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : "دخول تجريبي سريع كزائر ⚡"}
+              دخول تجريبي سريع كزائر ⚡
             </Button>
           </div>
         </div>
 
       </div>
+
+      {/* نافذة اختيار الدور في الدخول التجريبي */}
+      <AnimatePresence>
+        {showDemoModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowDemoModal(false)}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+            dir="rtl"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-3xl bg-[#fdfbf7] border border-[#dbc397] shadow-2xl overflow-hidden"
+            >
+              <div className="bg-gradient-to-br from-[#301809] to-[#723c11] px-6 py-5 text-white flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-[#efa83f]/20 border border-[#efa83f]/40 flex items-center justify-center text-[#efa83f]">
+                    <Sparkles className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-black text-base text-[#fae1b7]">اختر دور الدخول التجريبي</h3>
+                    <p className="text-[11px] text-[#fae1b7]/75">معاينة آمنة دون أي تأثير على النسخة الرئيسية</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoModal(false)}
+                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+                  aria-label="إغلاق"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => handleSelectDemoRole('super_admin')}
+                  className="w-full p-4 rounded-2xl bg-white hover:bg-[#fae1b7]/40 border border-[#dbc397] flex items-center gap-3.5 text-right transition-all cursor-pointer group"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#301809] text-[#efa83f] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <Shield className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-black text-sm text-[#301809]">الدخول كمدير</p>
+                    <p className="text-xs text-[#723c11]/80">معاينة لوحة الإدارة، الإحصائيات، الجمعيات، والأرشيف.</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectDemoRole('association')}
+                  className="w-full p-4 rounded-2xl bg-white hover:bg-[#fae1b7]/40 border border-[#dbc397] flex items-center gap-3.5 text-right transition-all cursor-pointer group"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#b87a29] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-black text-sm text-[#301809]">الدخول كجمعية</p>
+                    <p className="text-xs text-[#723c11]/80">معاينة لوحة الجمعية وإضافة أو تعديل الفعاليات مؤقتاً.</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSelectDemoRole('attendee')}
+                  className="w-full p-4 rounded-2xl bg-white hover:bg-[#fae1b7]/40 border border-[#dbc397] flex items-center gap-3.5 text-right transition-all cursor-pointer group"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#efa83f]/25 text-[#723c11] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="font-black text-sm text-[#301809]">الدخول كزائر</p>
+                    <p className="text-xs text-[#723c11]/80">استكشاف حساب المشارك، التذاكر، والاهتمامات.</p>
+                  </div>
+                </button>
+
+                <p className="text-[11px] text-center text-[#723c11]/75 pt-1 leading-relaxed">
+                  كل التغييرات في الوضع التجريبي تظهر لك فقط، ويعود كل شيء كما كان عند تحديث الصفحة.
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

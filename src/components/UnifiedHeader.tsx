@@ -8,10 +8,13 @@ import {
   LogIn,
   User,
   Home,
-  FileText
+  FileText,
+  Menu,
+  X
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
+import { isDemoMode, getDemoRole } from '@/lib/demoSandbox';
 
 interface UnifiedHeaderProps {
   rightSlot?: React.ReactNode;
@@ -26,8 +29,32 @@ export default function UnifiedHeader({ rightSlot }: UnifiedHeaderProps) {
   const [userRole, setUserRole] = useState<string>(() => {
     return (typeof window !== 'undefined' && localStorage.getItem('demo_role')) || 'attendee';
   });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [inDemo, setInDemo] = useState<boolean>(() => isDemoMode());
 
   useEffect(() => {
+    const onDemoChange = () => {
+      setInDemo(isDemoMode());
+      const dRole = getDemoRole();
+      if (dRole) {
+        setHasSession(true);
+        setUserRole(dRole);
+      }
+    };
+    window.addEventListener('sahara-demo-change', onDemoChange);
+    return () => window.removeEventListener('sahara-demo-change', onDemoChange);
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setInDemo(isDemoMode());
+    const dRole = getDemoRole();
+    if (dRole) {
+      setHasSession(true);
+      setUserRole(dRole);
+      return;
+    }
+
     const demoRole = localStorage.getItem('demo_role');
     if (!demoRole) {
       setHasSession(false);
@@ -63,7 +90,8 @@ export default function UnifiedHeader({ rightSlot }: UnifiedHeaderProps) {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#fdfbf7]/95 backdrop-blur-md border-b border-[#dbc397]/70 shadow-sm" dir="rtl">
+    <>
+      <header className={`fixed ${inDemo ? 'top-10' : 'top-0'} inset-x-0 z-50 bg-[#fdfbf7]/95 backdrop-blur-md border-b border-[#dbc397]/70 shadow-sm transition-all`} dir="rtl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-3">
         {/* Brand Logo */}
         <div
@@ -141,31 +169,52 @@ export default function UnifiedHeader({ rightSlot }: UnifiedHeaderProps) {
               <span>تسجيل الدخول</span>
             </Button>
           )}
+
+          {/* Hamburger Menu Toggle for Mobile & Tablet */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="lg:hidden h-10 w-10 rounded-xl border border-[#dbc397]/80 bg-white hover:bg-[#fae1b7]/40 text-[#301809] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+            aria-label={mobileMenuOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
         </div>
       </div>
 
-      {/* Mobile & Tablet Navigation Bar */}
-      <div className="lg:hidden border-t border-[#dbc397]/40 bg-[#fdfbf7] px-3 py-2 flex items-center justify-start sm:justify-center gap-1.5 overflow-x-auto no-scrollbar">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.path);
-          return (
-            <button
-              key={item.path}
-              type="button"
-              onClick={() => navigate(item.path)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 transition-all cursor-pointer whitespace-nowrap ${
-                active
-                  ? 'bg-[#301809] text-[#fae1b7] shadow-xs'
-                  : 'bg-white text-[#723c11] border border-[#dbc397]/70 hover:bg-[#fae1b7]/40'
-              }`}
-            >
-              <Icon className={`w-3.5 h-3.5 shrink-0 ${active ? 'text-[#efa83f]' : 'text-[#b87a29]'}`} />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </header>
+      {/* Mobile & Tablet Dropdown Menu */}
+      {mobileMenuOpen && (
+        <nav
+          className="lg:hidden border-t border-[#dbc397]/50 bg-[#fdfbf7] px-4 py-3 space-y-1.5 shadow-lg"
+          aria-label="القائمة الرئيسية للهاتف"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isActive(item.path);
+            return (
+              <button
+                key={item.path}
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  navigate(item.path);
+                }}
+                className={`w-full px-3.5 py-2.5 rounded-xl text-sm font-bold flex items-center gap-2.5 transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#301809] text-[#fae1b7] shadow-xs'
+                    : 'bg-white text-[#723c11] border border-[#dbc397]/60 hover:bg-[#fae1b7]/40 hover:text-[#301809]'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#efa83f]' : 'text-[#b87a29]'}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
+      </header>
+      <div className="h-16 sm:h-18 shrink-0" aria-hidden="true" />
+    </>
   );
 }

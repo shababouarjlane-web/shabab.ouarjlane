@@ -3,8 +3,10 @@ import { useState, useEffect, lazy, Suspense } from 'react';
 import { Toaster } from '@/components/ui/toaster';
 import { Toaster as SonnerToaster } from 'sonner';
 import { supabase, type Profile } from './lib/supabase';
+import { isDemoMode, getDemoSession, getDemoProfile } from './lib/demoSandbox';
 import { AnimatePresence } from 'framer-motion';
 import PageTransition from './components/PageTransition';
+import DemoBanner from './components/DemoBanner';
 import PWAInstallBanner from './components/PWAInstallBanner';
 import { InterestsOnboardingModal } from './components/InterestsOnboardingModal';
 import { hasSeenOnboarding, hydratePreferencesFromUser } from './lib/userInterests';
@@ -71,11 +73,11 @@ function AppRoutes({ session, profile, loading }: { session: any, profile: Profi
           <Route path="/event/:id" element={<PageTransition><EventDetails userRole={profile?.role || null} /></PageTransition>} />
           <Route path="/association-profile/:id" element={<PageTransition><AssociationProfile /></PageTransition>} />
 
-          <Route path="/admin" element={session && profile?.role === 'super_admin' ? <PageTransition><AdminDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
-          <Route path="/association" element={session && profile?.role === 'association' ? <PageTransition><AssociationDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
-          <Route path="/association/create-event" element={session && profile?.role === 'association' ? <PageTransition><CreateEvent /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
-          <Route path="/association/edit-event/:id" element={session && profile?.role === 'association' ? <PageTransition><EditEvent /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
-          <Route path="/attendee" element={session && profile?.role === 'attendee' ? <PageTransition><AttendeeDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/" replace />)} />
+          <Route path="/admin" element={session && profile?.role === 'super_admin' ? <PageTransition><AdminDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/login" replace />)} />
+          <Route path="/association" element={session && profile?.role === 'association' ? <PageTransition><AssociationDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/login" replace />)} />
+          <Route path="/association/create-event" element={session && profile?.role === 'association' ? <PageTransition><CreateEvent /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/login" replace />)} />
+          <Route path="/association/edit-event/:id" element={session && profile?.role === 'association' ? <PageTransition><EditEvent /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/login" replace />)} />
+          <Route path="/attendee" element={session && profile?.role === 'attendee' ? <PageTransition><AttendeeDashboard /></PageTransition> : (loading ? <RouteLoadingFallback /> : <Navigate to="/login" replace />)} />
 
           <Route path="*" element={<Navigate to={session ? (profile?.role === 'super_admin' ? '/admin' : profile?.role === 'association' ? '/association' : '/attendee') : '/'} replace />} />
         </Routes>
@@ -116,7 +118,7 @@ export default function App() {
     const isRestrictedRoute =
       currentPath.startsWith('/admin') || currentPath.startsWith('/association');
 
-    if (isAdminOrAssociation || isRestrictedRoute || role !== 'attendee') {
+    if (isDemoMode() || isAdminOrAssociation || isRestrictedRoute || role !== 'attendee') {
       setShowInterestsModal(false);
       return;
     }
@@ -144,6 +146,22 @@ export default function App() {
       setResetLoading(false);
     }
   };
+
+  useEffect(() => {
+    const onDemoChange = () => {
+      if (isDemoMode()) {
+        setSession(getDemoSession());
+        setProfile(getDemoProfile() as any);
+        setLoading(false);
+      } else {
+        setSession(null);
+        setProfile(null);
+        setLoading(false);
+      }
+    };
+    window.addEventListener('sahara-demo-change', onDemoChange);
+    return () => window.removeEventListener('sahara-demo-change', onDemoChange);
+  }, []);
 
   useEffect(() => {
     const fetchProfile = async (userId: string, attempts = 3) => {
@@ -181,6 +199,12 @@ export default function App() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (isDemoMode()) {
+        setSession(getDemoSession());
+        setProfile(getDemoProfile() as any);
+        setLoading(false);
+        return;
+      }
       setSession(session);
       if (event === 'PASSWORD_RECOVERY') {
         setShowPasswordReset(true);
@@ -202,6 +226,7 @@ export default function App() {
       <SonnerToaster position="top-center" dir="rtl" richColors closeButton duration={15000} />
       <PWAInstallBanner />
       <Router>
+        <DemoBanner />
         <AppRoutes session={session} profile={profile} loading={loading} />
       </Router>
 
